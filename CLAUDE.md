@@ -18,7 +18,7 @@ Each crate has its own `CLAUDE.md` with module layout, patterns, and conventions
 
 ## Agent Workflow
 
-Agent definitions and workflow rules live in the user's personal `~/.claude/` directory (agents, rules, skills). The orchestration rule at `~/.claude/rules/orchestration.md` defines the full pipeline. All code changes flow through it: implementer → reviewer + UAT + doc, on a feature branch, with the orchestrator owning git.
+Agent roles and working rules live in the user's personal `~/.claude/` directory. This file adds what is specific to rastreo: its conventions and its checks.
 
 ## Coding Conventions
 
