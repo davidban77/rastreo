@@ -16,10 +16,6 @@ No business logic lives outside `rastreo-core`. If the CLI or server needs new b
 
 Each crate has its own `CLAUDE.md` with module layout, patterns, and conventions.
 
-## Agent Workflow
-
-Agent roles and working rules live in the user's personal `~/.claude/` directory. This file adds what is specific to rastreo: its conventions and its checks.
-
 ## Coding Conventions
 
 - **Error handling**: `thiserror` in `rastreo-core`, `anyhow` in CLI and server. Never `unwrap()` in library code. `expect()` only with a clear message for truly unrecoverable cases.
