@@ -16,10 +16,6 @@ No business logic lives outside `rastreo-core`. If the CLI or server needs new b
 
 Each crate has its own `CLAUDE.md` with module layout, patterns, and conventions.
 
-## Agent Workflow
-
-Agent definitions and workflow rules live in the user's personal `~/.claude/` directory (agents, rules, skills). The orchestration rule at `~/.claude/rules/orchestration.md` defines the full pipeline. All code changes flow through it: implementer → reviewer + UAT + doc, on a feature branch, with the orchestrator owning git.
-
 ## Coding Conventions
 
 - **Error handling**: `thiserror` in `rastreo-core`, `anyhow` in CLI and server. Never `unwrap()` in library code. `expect()` only with a clear message for truly unrecoverable cases.
