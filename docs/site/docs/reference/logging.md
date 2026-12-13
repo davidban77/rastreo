@@ -74,7 +74,7 @@ Log format and log level are controlled independently. Format selects how each l
 
 On the `rastreo` CLI:
 
-- No flag: `info` (the default).
+- No flag: `info` (the default), except `error` under `--format json` when stderr is merged into the file or pipe that captures the records (stderr only; OTLP export keeps its level). See [stderr vs stdout](#stderr-vs-stdout).
 - `-v` / `--verbose`: `debug`.
 - `-vv` (or more): `trace`.
 - `-q` / `--quiet`: `error` (overrides `-v`).
@@ -100,9 +100,9 @@ Logs always go to **stderr**, in both text and JSON formats. Stdout is reserved 
 - the live progress line,
 - `⚠ hint:` notices.
 
-Those stay human-readable even under `--log-format json`. Two flags keep them out of a log pipeline. `--format json` drops all of them except the hints — and drops the hints too when stderr and stdout were merged onto one destination, since a hint there would land in the record stream. The hint that explains a refusal is the exception: it prints wherever the error prints, so a merged capture that exits 1 carries both. `-q` drops every one. `rastreo-server` writes only log lines, so its stderr is uniformly JSON when the flag is set.
+Those stay human-readable even under `--log-format json`. Two flags keep them out of a log pipeline. `--format json` drops all of them except the hints — and drops the hints and every log line below `error` too when stderr was merged into the file or pipe that captures the records, since a line there would land in the record stream. The hint that explains a refusal is the exception: it prints wherever the error prints, so a merged capture that exits 1 carries both. `-q` drops every one. `rastreo-server` writes only log lines, so its stderr is uniformly JSON when the flag is set.
 
-Log lines themselves are not gated that way. `RUST_LOG=debug rastreo discover --format json 2>&1 | jq` puts log lines in the pipe, because you asked for them by name. Redirect stderr somewhere of its own when the record stream has a consumer.
+Log lines below `error` are dropped from a merged capture too, under `--log-format json` as well, because a JSON log object is still not a record. The refusal exception does not apply to them: a warning logged during a run that refuses is dropped as well. Errors still print. `-v`, or a `RUST_LOG` that takes effect, brings the other log lines back. A `RUST_LOG` takes effect when it is set, is not empty, parses, and neither `-q` nor `-v` was given: `RUST_LOG=debug rastreo discover --format json 2>&1 | jq` puts log lines in the pipe, because you asked for them by name. Redirect stderr somewhere of its own when the record stream has a consumer.
 
 ## Aggregator ingestion
 

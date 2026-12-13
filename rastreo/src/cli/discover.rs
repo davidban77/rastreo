@@ -30,7 +30,7 @@ use tokio::sync::watch;
 use super::output::{
     accumulate, enrich_scan_error_hint, print_complete, print_note, print_refusal_hint,
     print_runtime_hints, print_start, progress_display_loop, progress_style, rebuild_hint,
-    record_destination, stdout_table_width, OutputMode, Verbosity,
+    record_destination, stderr_logs_follow, stdout_table_width, OutputMode, Verbosity,
 };
 #[cfg(feature = "config")]
 use super::output::{
@@ -281,7 +281,9 @@ fn stdout_carries_the_payload(args: &DiscoverArgs) -> bool {
 
 // The scenario's own sink is the final answer, and the only one a scenario that runs is judged by.
 fn mode_for_sink(mode: OutputMode, sink: Option<&SinkConfig>) -> OutputMode {
-    mode.with_record_destination(record_destination(writes_to_stdout(sink)))
+    let mode = mode.with_record_destination(record_destination(writes_to_stdout(sink)));
+    stderr_logs_follow(mode);
+    mode
 }
 
 // The plan itself always goes to stdout, so it reads as text unless the caller asked for machine output.
@@ -424,6 +426,7 @@ pub async fn run(
 ) -> Result<()> {
     let mode = OutputMode::new(verbosity, args.format == Some(OutputFormat::Json))
         .with_record_destination(record_destination(stdout_carries_the_payload(&args)));
+    stderr_logs_follow(mode);
     ensure_no_retired_flags(&args)?;
     ensure_sink_flags_reach_their_sink(&args)?;
     if args.dry_run {
@@ -1008,6 +1011,7 @@ async fn run_from_file(
 
     if total > 1 {
         let mode = mode.with_record_destination(record_destination(any_scenario_wrote_to_stdout));
+        stderr_logs_follow(mode);
         print_blank(mode);
         print_aggregate(tally, &report.aggregate.summary, mode);
     }

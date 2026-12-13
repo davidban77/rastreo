@@ -1,5 +1,6 @@
 use anyhow::Context;
 use clap::Parser;
+use tracing_subscriber::filter::LevelFilter;
 
 mod cli;
 mod otlp;
@@ -66,12 +67,22 @@ fn init_tracing(
     log_format: LogFormat,
     otlp_config: Option<&otlp::OtlpConfig>,
 ) -> anyhow::Result<()> {
+    let rust_log = std::env::var("RUST_LOG").ok();
+    let (stderr_cap, cap_handle) = tracing_subscriber::reload::Layer::new(None::<LevelFilter>);
     rastreo_core::observability::otlp::init_tracing(
-        &filter_directive(verbose, quiet, std::env::var("RUST_LOG").ok().as_deref()),
+        &filter_directive(verbose, quiet, rust_log.as_deref()),
+        stderr_cap,
         matches!(log_format, LogFormat::Json),
         cli::stderr_supports_colour(),
         otlp_config,
-    )
+    )?;
+    install_the_stderr_cap_unless_logs_were_asked_for(
+        cap_handle,
+        verbose,
+        quiet,
+        rust_log.as_deref(),
+    );
+    Ok(())
 }
 
 #[cfg(not(feature = "otlp"))]
@@ -81,37 +92,66 @@ fn init_tracing(
     log_format: LogFormat,
     _otlp_config: Option<&otlp::OtlpConfig>,
 ) -> anyhow::Result<()> {
-    use tracing_subscriber::EnvFilter;
-    let directive = filter_directive(verbose, quiet, std::env::var("RUST_LOG").ok().as_deref());
-    let filter = EnvFilter::new(directive);
-    match log_format {
-        LogFormat::Text => {
-            tracing_subscriber::fmt()
+    use tracing_subscriber::layer::SubscriberExt;
+    use tracing_subscriber::util::SubscriberInitExt;
+    use tracing_subscriber::{EnvFilter, Layer};
+
+    let rust_log = std::env::var("RUST_LOG").ok();
+    let filter = EnvFilter::new(filter_directive(verbose, quiet, rust_log.as_deref()));
+    let (stderr_cap, cap_handle) = tracing_subscriber::reload::Layer::new(None::<LevelFilter>);
+    let fmt_layer: Box<dyn Layer<_> + Send + Sync> = match log_format {
+        LogFormat::Text => Box::new(
+            tracing_subscriber::fmt::layer()
                 .with_writer(std::io::stderr)
-                .with_env_filter(filter)
-                .with_ansi(cli::stderr_supports_colour())
-                .init();
-        }
-        LogFormat::Json => {
-            tracing_subscriber::fmt()
+                .with_ansi(cli::stderr_supports_colour()),
+        ),
+        LogFormat::Json => Box::new(
+            tracing_subscriber::fmt::layer()
                 .with_writer(std::io::stderr)
-                .with_env_filter(filter)
-                .json()
-                .init();
-        }
-    }
+                .json(),
+        ),
+    };
+    tracing_subscriber::registry()
+        .with(filter)
+        .with(fmt_layer.with_filter(stderr_cap))
+        .init();
+    install_the_stderr_cap_unless_logs_were_asked_for(
+        cap_handle,
+        verbose,
+        quiet,
+        rust_log.as_deref(),
+    );
     Ok(())
+}
+
+fn install_the_stderr_cap_unless_logs_were_asked_for<S: 'static>(
+    cap_handle: tracing_subscriber::reload::Handle<Option<LevelFilter>, S>,
+    verbose: u8,
+    quiet: bool,
+    rust_log: Option<&str>,
+) {
+    if logs_asked_for_by_name(verbose, quiet, rust_log) {
+        return;
+    }
+    cli::install_stderr_log_cap(move |mute| {
+        let _ = cap_handle.modify(|cap| *cap = mute.then_some(LevelFilter::ERROR));
+    });
 }
 
 /// A `-q` / `-v` typed on this invocation is more specific than ambient `RUST_LOG`, so it wins.
 /// The result always parses, so every subscriber can build its filter without a fallback of its own.
 fn filter_directive(verbose: u8, quiet: bool, rust_log: Option<&str>) -> String {
-    match rust_log {
-        Some(directive) if !quiet && verbose == 0 && !directive.is_empty() && parses(directive) => {
-            directive.to_string()
-        }
-        _ => default_level(verbose, quiet).to_string(),
-    }
+    applied_rust_log(verbose, quiet, rust_log)
+        .map_or_else(|| default_level(verbose, quiet).to_string(), str::to_string)
+}
+
+fn applied_rust_log(verbose: u8, quiet: bool, rust_log: Option<&str>) -> Option<&str> {
+    rust_log
+        .filter(|directive| !quiet && verbose == 0 && !directive.is_empty() && parses(directive))
+}
+
+fn logs_asked_for_by_name(verbose: u8, quiet: bool, rust_log: Option<&str>) -> bool {
+    !quiet && (verbose > 0 || applied_rust_log(verbose, quiet, rust_log).is_some())
 }
 
 fn parses(directive: &str) -> bool {
@@ -262,6 +302,34 @@ mod tests {
             let directive = filter_directive(verbose, quiet, rust_log);
             assert!(parses(&directive), "unparseable directive: {directive}");
         }
+    }
+
+    #[test]
+    fn verbose_asks_for_logs_by_name() {
+        assert!(logs_asked_for_by_name(1, false, None));
+        assert!(logs_asked_for_by_name(2, false, Some("error")));
+    }
+
+    #[test]
+    fn a_rust_log_that_takes_effect_asks_for_logs_by_name() {
+        assert!(logs_asked_for_by_name(0, false, Some("warn")));
+    }
+
+    #[test]
+    fn an_empty_or_malformed_rust_log_does_not_ask_for_logs() {
+        assert!(!logs_asked_for_by_name(0, false, Some("")));
+        assert!(!logs_asked_for_by_name(0, false, Some("rastreo=shout")));
+    }
+
+    #[test]
+    fn quiet_does_not_ask_for_logs() {
+        assert!(!logs_asked_for_by_name(0, true, Some("debug")));
+        assert!(!logs_asked_for_by_name(2, true, None));
+    }
+
+    #[test]
+    fn no_flag_and_no_rust_log_does_not_ask_for_logs() {
+        assert!(!logs_asked_for_by_name(0, false, None));
     }
 
     #[test]
