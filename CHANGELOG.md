@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.13.1](https://github.com/davidban77/rastreo/compare/v0.13.0...v0.13.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **deps:** clear cargo audit with russh 0.66.1 and patched crates ([#308](https://github.com/davidban77/rastreo/issues/308)) ([6f077eb](https://github.com/davidban77/rastreo/commit/6f077eb3bca4efe71878ec06a15a9ed477b4e484))
+* **deps:** pageant and rustix for GHSA-662x-8wvj-2276 and RUSTSEC-2026-0486 ([#311](https://github.com/davidban77/rastreo/issues/311)) ([d850f45](https://github.com/davidban77/rastreo/commit/d850f459fe49b173703f4ef09be14b0bfeba2988))
+
+
+### Documentation
+
+* **claude:** remove the Agent Workflow section ([#303](https://github.com/davidban77/rastreo/issues/303)) ([ee7b79e](https://github.com/davidban77/rastreo/commit/ee7b79edd9caab760b95d37b3e6c338124d110cc))
+
+
+### CI/CD
+
+* bump nats from 2.14-alpine to 2.15-alpine ([#296](https://github.com/davidban77/rastreo/issues/296)) ([bdbc29a](https://github.com/davidban77/rastreo/commit/bdbc29aa69dafa3dafa44755df0824fbd77c3926))
+* bump taiki-e/install-action from 2.85.4 to 2.88.0 ([#302](https://github.com/davidban77/rastreo/issues/302)) ([08a0122](https://github.com/davidban77/rastreo/commit/08a0122fad1d834420edcce38bb84fe1ecb6ac97))
+
 ## [0.13.0](https://github.com/davidban77/rastreo/compare/v0.12.0...v0.13.0) (2026-08-06)
 
 
