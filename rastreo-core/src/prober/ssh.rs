@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
 use russh::client::{Config, Handler};
-use russh::keys::ssh_key::PublicKey;
+use russh::keys::PublicKeyOrCertificate;
 use russh::{cipher, kex, mac, Preferred};
 use tokio::io::AsyncReadExt;
 use tokio::net::TcpStream;
@@ -54,9 +54,9 @@ impl Handler for CaptureHandler {
 
     async fn check_server_key(
         &mut self,
-        server_public_key: &PublicKey,
+        server_public_key: &PublicKeyOrCertificate,
     ) -> Result<bool, Self::Error> {
-        if let Ok(encoded) = server_public_key.to_openssh() {
+        if let Ok(encoded) = server_public_key.public_key().to_openssh() {
             if let Ok(mut guard) = self.slot.lock() {
                 *guard = Some(encoded);
             }
@@ -124,6 +124,7 @@ fn fingerprinting_preferred() -> Preferred {
         ),
         mac: extend_offer(base.mac, &[mac::HMAC_SHA1_ETM, mac::HMAC_SHA1]),
         key: base.key,
+        host_key_certificates: base.host_key_certificates,
         compression: base.compression,
     }
 }
@@ -338,6 +339,76 @@ mod tests {
             pos(&mac, "hmac-sha2-256") < pos(&mac, "hmac-sha1"),
             "modern MAC must be offered before legacy: {mac:?}"
         );
+    }
+
+    #[test]
+    fn fingerprinting_offer_lists_every_algorithm_in_order() {
+        let offer = fingerprinting_preferred();
+        let kex: Vec<&str> = offer.kex.iter().map(|n| n.as_ref()).collect();
+        let key: Vec<&str> = offer.key.iter().map(|a| a.as_str()).collect();
+        let cipher: Vec<&str> = offer.cipher.iter().map(|n| n.as_ref()).collect();
+        let mac: Vec<&str> = offer.mac.iter().map(|n| n.as_ref()).collect();
+        let compression: Vec<&str> = offer.compression.iter().map(|n| n.as_ref()).collect();
+
+        assert_eq!(
+            kex,
+            [
+                "mlkem768x25519-sha256",
+                "curve25519-sha256",
+                "curve25519-sha256@libssh.org",
+                "diffie-hellman-group-exchange-sha256",
+                "diffie-hellman-group18-sha512",
+                "diffie-hellman-group17-sha512",
+                "diffie-hellman-group16-sha512",
+                "diffie-hellman-group15-sha512",
+                "diffie-hellman-group14-sha256",
+                "ext-info-c",
+                "ext-info-s",
+                "kex-strict-c-v00@openssh.com",
+                "kex-strict-s-v00@openssh.com",
+                "diffie-hellman-group14-sha1",
+                "diffie-hellman-group1-sha1",
+                "diffie-hellman-group-exchange-sha1",
+            ]
+        );
+        assert_eq!(
+            key,
+            [
+                "ssh-ed25519",
+                "ecdsa-sha2-nistp256",
+                "ecdsa-sha2-nistp384",
+                "ecdsa-sha2-nistp521",
+                "rsa-sha2-512",
+                "rsa-sha2-256",
+                "ssh-rsa",
+            ]
+        );
+        assert_eq!(
+            cipher,
+            [
+                "chacha20-poly1305@openssh.com",
+                "aes256-gcm@openssh.com",
+                "aes256-ctr",
+                "aes192-ctr",
+                "aes128-ctr",
+                "aes256-cbc",
+                "aes192-cbc",
+                "aes128-cbc",
+            ]
+        );
+        assert_eq!(
+            mac,
+            [
+                "hmac-sha2-512-etm@openssh.com",
+                "hmac-sha2-256-etm@openssh.com",
+                "hmac-sha2-512",
+                "hmac-sha2-256",
+                "hmac-sha1-etm@openssh.com",
+                "hmac-sha1",
+            ]
+        );
+        assert_eq!(compression, ["none"]);
+        assert!(offer.host_key_certificates.is_empty());
     }
 
     #[test]
