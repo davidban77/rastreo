@@ -113,7 +113,7 @@ async fn contract_for(kind: ProbeKind) -> Contract {
         ProbeKind::Dns => Contract {
             absence: absent(dns_config(closed_udp_port().await), LOOPBACK),
             fault: Fault::Probe {
-                config: dns_config(garbage_udp_port().await),
+                config: dns_config(garbage_dns_port().await),
                 target: LOOPBACK,
                 expect_kind: ProbeErrorKind::DnsFailed,
             },
@@ -380,7 +380,8 @@ async fn closed_udp_port() -> u16 {
     port
 }
 
-/// Answers every datagram with bytes that decode as neither DNS nor SNMP.
+/// Answers every datagram with bytes that decode as neither SNMP nor LLDP.
+#[cfg(any(feature = "snmp", feature = "lldp"))]
 async fn garbage_udp_port() -> u16 {
     let socket = tokio::net::UdpSocket::bind("127.0.0.1:0")
         .await
@@ -394,6 +395,26 @@ async fn garbage_udp_port() -> u16 {
                 Err(_) => return,
             };
             let _ = socket.send_to(b"not a protocol message", peer).await;
+        }
+    });
+    port
+}
+
+async fn garbage_dns_port() -> u16 {
+    let socket = tokio::net::UdpSocket::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let port = socket.local_addr().expect("addr").port();
+    tokio::spawn(async move {
+        let mut buf = vec![0u8; 4096];
+        loop {
+            let (_, peer) = match socket.recv_from(&mut buf).await {
+                Ok(x) => x,
+                Err(_) => return,
+            };
+            // hickory drops replies whose ID does not match the query, so copy it.
+            let reply = [&buf[..2], b"not a protocol message"].concat();
+            let _ = socket.send_to(&reply, peer).await;
         }
     });
     port

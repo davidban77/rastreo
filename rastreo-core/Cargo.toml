@@ -87,7 +87,7 @@ ipnetwork = { version = "0.20", optional = true }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"], optional = true }
 async-nats = { version = "0.50", default-features = false, features = ["ring", "jetstream", "nkeys"], optional = true }
 bytes = { version = "1", optional = true }
-russh = { version = "0.62", default-features = false, features = ["ring", "rsa"], optional = true }
+russh = { version = "0.66.1", default-features = false, features = ["ring", "rsa", "kex-dh", "kex-mlkem", "hash-sha1", "cipher-aes-cbc", "cipher-aes-ctr", "cipher-aes-gcm", "key-ecdsa"], optional = true }
 socket2 = { version = "0.6", features = ["all"], optional = true }
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring"], optional = true }
 x509-parser = { version = "0.18", default-features = false, optional = true }
