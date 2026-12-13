@@ -381,7 +381,9 @@ mod tests {
                     Ok(x) => x,
                     Err(_) => return,
                 };
-                let _ = socket.send_to(b"not a dns message", peer).await;
+                // hickory drops replies whose ID does not match the query, so copy it.
+                let reply = [&buf[..2], b"not a dns message"].concat();
+                let _ = socket.send_to(&reply, peer).await;
             }
         });
 
