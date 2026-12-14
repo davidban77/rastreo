@@ -346,7 +346,9 @@ impl Engine {
                 format!("icmp: set_nonblocking failed: {e}"),
             )
         })?;
-        let async_fd = AsyncFd::new(socket).map_err(|e| {
+        // SAFETY: the AsyncFd takes ownership of the socket, so its fd stays open and unchanged
+        // for as long as it is registered and is closed only when the AsyncFd drops.
+        let async_fd = unsafe { AsyncFd::register(socket) }.map_err(|e| {
             ProbeFault::new(
                 ProbeErrorKind::Other,
                 format!("icmp: async fd registration failed: {e}"),
