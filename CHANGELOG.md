@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.13.2](https://github.com/davidban77/rastreo/compare/v0.13.1...v0.13.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* **cli:** keep log lines out of a merged JSON capture ([#312](https://github.com/davidban77/rastreo/issues/312)) ([dbdf329](https://github.com/davidban77/rastreo/commit/dbdf3299729c50f20de9cdc8de6578cebae8b2ff))
+
 ## [0.13.1](https://github.com/davidban77/rastreo/compare/v0.13.0...v0.13.1) (2026-12-13)
 
 
