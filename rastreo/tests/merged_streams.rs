@@ -103,6 +103,90 @@ fn a_json_scan_piped_through_one_pipe_carries_nothing_but_records() {
     assert_every_line_is_a_record(&capture_a_merged_pipe(&["--format", "json"]));
 }
 
+// The extra target overlaps the helper's own, so the resolver logs a WARN at the default level.
+const OVERLAPPING_JSON_SCAN: [&str; 4] = ["--target", "127.0.0.0/29", "--format", "json"];
+const OVERLAP_WARN: &str = "target specs overlap";
+
+fn overlapping_json_scan<'a>(extra: &[&'a str]) -> Vec<&'a str> {
+    let mut args = OVERLAPPING_JSON_SCAN.to_vec();
+    args.extend(extra);
+    args
+}
+
+#[test]
+fn a_json_scan_redirected_into_one_file_carries_no_default_level_log_line() {
+    let captured = capture_a_merged_redirect(&OVERLAPPING_JSON_SCAN);
+    assert_every_line_is_a_record(&captured);
+    assert!(!captured.contains(OVERLAP_WARN), "{captured:?}");
+}
+
+#[test]
+fn a_json_scan_piped_through_one_pipe_carries_no_default_level_log_line() {
+    let captured = capture_a_merged_pipe(&OVERLAPPING_JSON_SCAN);
+    assert_every_line_is_a_record(&captured);
+    assert!(!captured.contains(OVERLAP_WARN), "{captured:?}");
+}
+
+#[test]
+fn a_json_dry_run_redirected_into_one_file_carries_no_default_level_log_line() {
+    let mut cmd = common::rastreo();
+    cmd.args([
+        "discover",
+        "--target",
+        "127.0.0.1",
+        "--port",
+        "9",
+        "--dry-run",
+    ])
+    .args(OVERLAPPING_JSON_SCAN);
+
+    let (status, captured) = merged_redirect(cmd);
+    assert!(
+        status.success(),
+        "rastreo exited with {status:?}: {captured}"
+    );
+    assert!(!captured.contains(OVERLAP_WARN), "{captured:?}");
+}
+
+#[test]
+fn a_json_scan_keeps_its_log_lines_when_the_streams_stay_apart() {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind listener");
+    let output = scan_of_one_open_port(open_port(&listener), &OVERLAPPING_JSON_SCAN)
+        .output()
+        .expect("spawn rastreo");
+    drop(listener);
+
+    let stderr = String::from_utf8(output.stderr).expect("utf-8 stderr");
+    assert!(stderr.contains(OVERLAP_WARN), "{stderr:?}");
+}
+
+#[test]
+fn rust_log_brings_log_lines_back_into_a_merged_json_capture() {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind listener");
+    let mut cmd = scan_of_one_open_port(open_port(&listener), &OVERLAPPING_JSON_SCAN);
+    cmd.env("RUST_LOG", "warn");
+    let (status, captured) = merged_redirect(cmd);
+    drop(listener);
+
+    assert!(
+        status.success(),
+        "rastreo exited with {status:?}: {captured}"
+    );
+    assert!(captured.contains(OVERLAP_WARN), "{captured:?}");
+}
+
+#[test]
+fn verbose_brings_log_lines_back_into_a_merged_json_capture() {
+    let captured = capture_a_merged_redirect(&overlapping_json_scan(&["-v"]));
+    assert!(captured.contains(OVERLAP_WARN), "{captured:?}");
+}
+
+#[test]
+fn a_json_log_format_does_not_let_log_lines_into_a_merged_json_capture() {
+    let captured = capture_a_merged_redirect(&overlapping_json_scan(&["--log-format", "json"]));
+    assert!(!captured.contains(OVERLAP_WARN), "{captured:?}");
+}
+
 #[test]
 fn a_json_scan_keeps_its_advisories_when_the_streams_stay_apart() {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind listener");
@@ -127,6 +211,12 @@ fn a_table_scan_redirected_into_one_file_keeps_its_advisories() {
         "a capture nobody parses is read like a terminal: {captured:?}"
     );
     assert!(captured.contains("ADDRESS"), "{captured:?}");
+}
+
+#[test]
+fn a_table_scan_redirected_into_one_file_keeps_its_log_lines() {
+    let captured = capture_a_merged_redirect(&["--target", "127.0.0.0/29", "--format", "table"]);
+    assert!(captured.contains(OVERLAP_WARN), "{captured:?}");
 }
 
 #[cfg(feature = "config")]
@@ -328,6 +418,86 @@ scenarios:
         captured.contains("hint: 0 records emitted"),
         "no record reaches this capture, so nothing there can be corrupted: {captured:?}"
     );
+}
+
+// Two scenarios with overlapping targets, one per sink, run as a merged `--format json` capture.
+#[cfg(feature = "config")]
+fn assert_one_overlap_warn_in_a_merged_json_file_run(file_sink_first: bool) {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let records = dir.path().join("records.ndjson");
+    let scan = dir.path().join("scan.yml");
+    let targets = format!(
+        "    targets:
+      - Ip: \"127.0.0.1\"
+      - Range:
+          start: \"127.0.0.1\"
+          end: \"127.0.0.2\"
+    probers:
+      - type: tcp_connect
+        ports: [{}]
+",
+        free_port()
+    );
+    let to_a_file = format!(
+        "  - signal_type: discover
+    name: to-a-file
+    timeout_ms: 200
+    sink:
+      type: file
+      path: \"{}\"
+{targets}",
+        records.display()
+    );
+    let to_stdout = format!(
+        "  - signal_type: discover
+    name: to-stdout
+    timeout_ms: 200
+    sink:
+      type: stdout
+{targets}"
+    );
+    let (first, second) = if file_sink_first {
+        (to_a_file, to_stdout)
+    } else {
+        (to_stdout, to_a_file)
+    };
+    std::fs::write(
+        &scan,
+        format!("version: 1\nkind: discovery\nscenarios:\n{first}{second}"),
+    )
+    .expect("write the scenario file");
+
+    let mut cmd = common::rastreo();
+    cmd.args([
+        "discover",
+        "--file",
+        &scan.display().to_string(),
+        "--format",
+        "json",
+    ]);
+    let (status, captured) = merged_redirect(cmd);
+
+    assert!(
+        status.success(),
+        "rastreo exited with {status:?}: {captured}"
+    );
+    assert_eq!(
+        captured.matches(OVERLAP_WARN).count(),
+        1,
+        "the file-sink scenario logs its WARN, the stdout one does not: {captured:?}"
+    );
+}
+
+#[cfg(feature = "config")]
+#[test]
+fn only_the_scenario_writing_records_to_a_file_keeps_its_log_lines_in_the_merged_capture() {
+    assert_one_overlap_warn_in_a_merged_json_file_run(true);
+}
+
+#[cfg(feature = "config")]
+#[test]
+fn a_file_sink_scenario_after_a_stdout_one_gets_its_log_lines_back() {
+    assert_one_overlap_warn_in_a_merged_json_file_run(false);
 }
 
 #[test]
