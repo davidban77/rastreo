@@ -18,6 +18,7 @@ use output::Verbosity;
 
 #[cfg(test)]
 pub(crate) use argv::parse_without_env;
+pub(crate) use output::install_stderr_log_cap;
 pub(crate) use output::theme::stderr_supports_colour;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, clap::ValueEnum)]

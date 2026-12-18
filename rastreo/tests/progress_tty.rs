@@ -152,6 +152,8 @@ fn without_carriage_returns(captured: &str) -> String {
 
 fn dry_run_plan(cols: Option<u16>) -> String {
     let mut cmd = common::rastreo();
+    // Log lines share the terminal with the plan, so keep warnings out of the comparison.
+    cmd.env("RUST_LOG", "error");
     cmd.args([
         "discover",
         "--target",

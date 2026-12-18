@@ -311,15 +311,27 @@ pub fn stashed_tracer_provider() -> Option<SdkTracerProvider> {
     OTLP_TRACER_PROVIDER.get().cloned()
 }
 
-/// Install the tracing subscriber: an stderr fmt layer filtered by `filter_directive` (`json` selects
-/// JSON lines, `ansi` colours the text ones), plus the OTLP log and trace layers when they are enabled.
+/// Install the tracing subscriber: an stderr fmt layer filtered by `filter_directive` and then by
+/// `stderr_filter` (`json` selects JSON lines, `ansi` colours the text ones), plus the OTLP log and
+/// trace layers, filtered by `filter_directive` alone, when they are enabled.
 /// The caller owns `RUST_LOG` resolution, so a binary's own verbosity flags stay authoritative.
-pub fn init_tracing(
+pub fn init_tracing<F>(
     filter_directive: &str,
+    stderr_filter: F,
     json: bool,
     ansi: bool,
     otlp_config: Option<&OtlpConfig>,
-) -> anyhow::Result<()> {
+) -> anyhow::Result<()>
+where
+    F: tracing_subscriber::layer::Filter<
+            tracing_subscriber::layer::Layered<
+                tracing_subscriber::EnvFilter,
+                tracing_subscriber::Registry,
+            >,
+        > + Send
+        + Sync
+        + 'static,
+{
     use tracing_subscriber::layer::SubscriberExt;
     use tracing_subscriber::util::SubscriberInitExt;
     use tracing_subscriber::EnvFilter;
@@ -339,7 +351,9 @@ pub fn init_tracing(
                 .with_ansi(ansi),
         )
     };
-    let registry = tracing_subscriber::registry().with(filter).with(fmt_layer);
+    let registry = tracing_subscriber::registry()
+        .with(filter)
+        .with(fmt_layer.with_filter(stderr_filter));
 
     let logs = match otlp_config {
         Some(cfg) if cfg.logs_enabled => {

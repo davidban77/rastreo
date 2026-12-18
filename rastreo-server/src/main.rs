@@ -193,6 +193,7 @@ fn env_filter_directive() -> String {
 fn init_tracing(log_format: LogFormat, otlp: Option<&OtlpConfig>) -> anyhow::Result<()> {
     rastreo_core::observability::otlp::init_tracing(
         &env_filter_directive(),
+        None::<tracing_subscriber::filter::LevelFilter>,
         matches!(log_format, LogFormat::Json),
         stderr_is_terminal(),
         otlp,

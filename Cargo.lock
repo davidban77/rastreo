@@ -3434,7 +3434,7 @@ dependencies = [
 
 [[package]]
 name = "rastreo"
-version = "0.13.1"
+version = "0.13.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -3453,7 +3453,7 @@ dependencies = [
 
 [[package]]
 name = "rastreo-core"
-version = "0.13.1"
+version = "0.13.2"
 dependencies = [
  "aes",
  "anyhow",
@@ -3523,7 +3523,7 @@ dependencies = [
 
 [[package]]
 name = "rastreo-server"
-version = "0.13.1"
+version = "0.13.2"
 dependencies = [
  "anyhow",
  "async-trait",

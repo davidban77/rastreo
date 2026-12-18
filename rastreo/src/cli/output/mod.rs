@@ -24,6 +24,8 @@ pub(crate) use report::{
 };
 pub(crate) use width::stdout_table_width;
 
+use std::sync::OnceLock;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Verbosity {
     Quiet,
@@ -110,6 +112,22 @@ impl OutputMode {
 impl From<Verbosity> for OutputMode {
     fn from(verbosity: Verbosity) -> Self {
         Self::new(verbosity, false)
+    }
+}
+
+type StderrLogCap = Box<dyn Fn(bool) + Send + Sync>;
+
+static STDERR_LOG_CAP: OnceLock<StderrLogCap> = OnceLock::new();
+
+/// Installs the setter that mutes stderr log lines below `error` when handed `true`.
+pub(crate) fn install_stderr_log_cap(setter: impl Fn(bool) + Send + Sync + 'static) {
+    let _ = STDERR_LOG_CAP.set(Box::new(setter));
+}
+
+/// Keeps stderr log lines out of the record stream on the same terms as the advisories.
+pub(crate) fn stderr_logs_follow(mode: OutputMode) {
+    if let Some(mute) = STDERR_LOG_CAP.get() {
+        mute(mode.would_land_in_the_record_stream());
     }
 }
 
