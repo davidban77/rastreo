@@ -3381,7 +3381,29 @@ dependencies = [
  "num-integer",
  "num-traits",
  "once_cell",
- "rasn-derive",
+ "rasn-derive 0.28.13",
+ "serde_json",
+ "snafu",
+ "xml-no-std",
+]
+
+[[package]]
+name = "rasn"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8099261c639cababe4b27ab20fb3f9c7cef5e014a12bc63a0fc09a1b90d7751b"
+dependencies = [
+ "bitvec",
+ "bytes",
+ "cfg-if",
+ "chrono",
+ "either",
+ "nom",
+ "num-bigint 0.4.6",
+ "num-integer",
+ "num-traits",
+ "once_cell",
+ "rasn-derive 0.30.0",
  "serde_json",
  "snafu",
  "xml-no-std",
@@ -3394,7 +3416,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "11dcd4dab09ceadedb3e2bedf340deb583f0e25bba9ad966b5655c2fb62b1392"
 dependencies = [
  "proc-macro2",
- "rasn-derive-impl",
+ "rasn-derive-impl 0.28.13",
+ "syn 2.0.118",
+]
+
+[[package]]
+name = "rasn-derive"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ffcc5d3631747eae0d97d3444c479135c037de13f0701a7ea60732a25eb7ac97"
+dependencies = [
+ "proc-macro2",
+ "rasn-derive-impl 0.30.0",
  "syn 2.0.118",
 ]
 
@@ -3413,23 +3446,47 @@ dependencies = [
 ]
 
 [[package]]
+name = "rasn-derive-impl"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f55d80a38e4e6a8e435cf61e1144f62219fb7ea3c5bd682e216cb4c32c363114"
+dependencies = [
+ "either",
+ "itertools 0.13.0",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.118",
+ "uuid",
+]
+
+[[package]]
 name = "rasn-smi"
 version = "0.28.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ecc728fbf4da9b12e78de21fbcc48b3cf9a5a9ede66507128777be39b3df3305"
 dependencies = [
  "chrono",
- "rasn",
+ "rasn 0.28.13",
+]
+
+[[package]]
+name = "rasn-smi"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a98ebe19085a5fd073ae221567733cf61bdebddb7e8011765df0df04cc8b790"
+dependencies = [
+ "chrono",
+ "rasn 0.30.0",
 ]
 
 [[package]]
 name = "rasn-snmp"
-version = "0.28.13"
+version = "0.30.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8bac4df7be90fd427e203f8747ed65f918679d510f325b5c857e0732644deec0"
+checksum = "49b9da1f770d9bc7267cf49ce1fcbd4efe0105157789318f2e1c829fc882e1e8"
 dependencies = [
- "rasn",
- "rasn-smi",
+ "rasn 0.30.0",
+ "rasn-smi 0.30.0",
 ]
 
 [[package]]
@@ -3487,8 +3544,8 @@ dependencies = [
  "pnet_packet",
  "prost",
  "prost-types",
- "rasn",
- "rasn-smi",
+ "rasn 0.28.13",
+ "rasn-smi 0.28.13",
  "rasn-snmp",
  "rcgen",
  "regex",
@@ -4720,7 +4777,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",

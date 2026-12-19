@@ -71,7 +71,7 @@ rustls = { workspace = true, optional = true }
 rustls-pki-types = { workspace = true, optional = true }
 webpki-roots = { workspace = true, optional = true }
 rasn = { version = "0.28", default-features = false, optional = true }
-rasn-snmp = { version = "0.28", optional = true }
+rasn-snmp = { version = "0.30", optional = true }
 rasn-smi = { version = "0.28", optional = true }
 digest = { version = "0.11", optional = true }
 hmac = { version = "0.13", optional = true }
